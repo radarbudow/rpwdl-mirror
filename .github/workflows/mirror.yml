@@ -1,0 +1,19 @@
+name: Kopia RPWDL
+# Publiczny plik z rejestru RPWDL (rpwdl2.ezdrowie.gov.pl) – kopiowany codziennie, bo serwer RadarMed nie może go pobrać bezpośrednio.
+on:
+  schedule: [{ cron: "40 3 * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: write }
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -fsSL --retry 5 --retry-delay 20 -o rpwdl.zip \
+            "https://rpwdl2.ezdrowie.gov.pl/api/rpwdl-public-resource/ledgers-zip/initial?activityType=HEALTHCARE_PROVIDER&activeLedgers=true&fileTypeInsideZip=XML"
+          python3 -c "import zipfile;z=zipfile.ZipFile('rpwdl.zip');print(len(z.namelist()),'plików')"
+          ls -l rpwdl.zip
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view dane -R ${{ github.repository }} >/dev/null 2>&1 || gh release create dane -R ${{ github.repository }} -t "Dane RPWDL" -n "Codzienna kopia publicznego pliku RPWDL."
+          gh release upload dane rpwdl.zip --clobber -R ${{ github.repository }}
