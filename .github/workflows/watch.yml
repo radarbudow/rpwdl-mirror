@@ -1,0 +1,18 @@
+name: Strażnik serwera (poza serwerem)
+# Darmowe runnery GitHuba (repo publiczne) – działa także wtedy, gdy serwer Hetzner nie żyje. Zgoda właściciela 29.12.2026.
+on:
+  schedule: [{ cron: "*/10 * * * *" }]
+  workflow_dispatch: {}
+permissions: { contents: write }
+concurrency: { group: watch, cancel-in-progress: false }
+jobs:
+  w:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env: { WATCH_TOKEN: "${{ secrets.WATCH_TOKEN }}", HCLOUD_TOKEN: "${{ secrets.HCLOUD_TOKEN }}" }
+        run: python3 scripts/watch.py
+      - run: |
+          git config user.name watch-bot; git config user.email watch-bot@users.noreply.github.com
+          git add watch_state.json 2>/dev/null && git commit -qm "strażnik: stan" && git push -q || true
